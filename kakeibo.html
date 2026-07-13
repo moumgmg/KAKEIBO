@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ふたりの家計簿</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #F7F5F0;
+    --surface: #FFFFFF;
+    --surface2: #F0EDE6;
+    --ink: #1A1714;
+    --ink-light: #6B6560;
+    --accent: #3D6B5E;
+    --accent-light: #EBF2EF;
+    --husband: #4A7C9E;
+    --husband-light: #EAF3F9;
+    --wife: #B85C7A;
+    --wife-light: #FAF0F4;
+    --border: #E0DBD4;
+    --red: #C0392B;
+    --green: #2E7D52;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    font-size: 14px;
+  }
+
+  header {
+    background: var(--ink);
+    color: #fff;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  header h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.05em; }
+  header h1 span { color: #A8C5BB; }
+  .header-month {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: #aaa;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .header-month button {
+    background: none; border: none; color: #aaa; cursor: pointer;
+    font-size: 16px; padding: 2px 6px;
+    border-radius: 4px;
+    transition: background 0.15s;
+  }
+  .header-month button:hover { background: #333; color: #fff; }
+
+  .app { max-width: 480px; margin: 0 auto; padding: 16px 16px 100px; }
+
+  .budget-card {
+    background: var(--ink);
+    color: #fff;
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .budget-card .label { font-size: 11px; color: #888; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 4px; }
+  .budget-card .total-spent {
+    font-family: 'DM Mono', monospace;
+    font-size: 36px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    margin-bottom: 4px;
+  }
+  .budget-card .total-spent span { font-size: 18px; margin-right: 2px; color: #aaa; }
+  .budget-bar-wrap { margin: 12px 0 8px; }
+  .budget-bar-track { background: #333; border-radius: 99px; height: 8px; overflow: hidden; }
+  .budget-bar-fill {
+    height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, #3D6B5E, #5FA88C);
+    transition: width 0.4s ease;
+  }
+  .budget-bar-fill.over { background: linear-gradient(90deg, #C0392B, #E74C3C); }
+  .budget-bar-meta {
+    display: flex; justify-content: space-between;
+    font-size: 11px; color: #888; margin-top: 5px;
+    font-family: 'DM Mono', monospace;
+  }
+  .contrib-row { display: flex; gap: 8px; margin-top: 14px; }
+  .contrib-chip {
+    flex: 1; border-radius: 10px; padding: 10px 12px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .contrib-chip.husband { background: rgba(74,124,158,0.25); }
+  .contrib-chip.wife    { background: rgba(184,92,122,0.25); }
+  .contrib-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .husband .contrib-dot { background: #6AABCE; }
+  .wife    .contrib-dot { background: #D988A8; }
+  .contrib-info { flex: 1; }
+  .contrib-name { font-size: 11px; color: #aaa; }
+  .contrib-amount { font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 500; color: #fff; }
+  .contrib-remain { font-size: 10px; color: #888; }
+
+  .section-head { display: flex; align-items: center; justify-content: space-between; margin: 20px 0 10px; }
+  .section-head h2 { font-size: 13px; font-weight: 700; color: var(--ink-light); letter-spacing: 0.06em; text-transform: uppercase; }
+
+  .cat-scroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 14px; }
+  .cat-scroll::-webkit-scrollbar { display: none; }
+  .cat-chip {
+    white-space: nowrap; padding: 6px 14px; border-radius: 99px;
+    border: 1.5px solid var(--border); background: var(--surface);
+    font-size: 12px; cursor: pointer;
+    font-family: 'Noto Sans JP', sans-serif;
+    color: var(--ink-light); transition: all 0.15s;
+  }
+  .cat-chip.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  .expense-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .expense-item {
+    background: var(--surface); border-radius: 12px; padding: 12px 14px;
+    display: flex; align-items: center; gap: 12px;
+    border: 1.5px solid var(--border);
+    transition: border-color 0.15s;
+    position: relative; overflow: hidden;
+  }
+  .expense-item.clickable { cursor: pointer; }
+  .expense-item.clickable:hover { border-color: #ccc; }
+  .expense-item::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  }
+  .expense-item.by-husband::before { background: var(--husband); }
+  .expense-item.by-wife::before    { background: var(--wife); }
+
+  .expense-icon {
+    width: 38px; height: 38px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0; background: var(--surface2);
+  }
+  .expense-info { flex: 1; min-width: 0; }
+  .expense-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .expense-meta { font-size: 11px; color: var(--ink-light); margin-top: 2px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .who-badge {
+    display: inline-block; padding: 1px 7px; border-radius: 99px;
+    font-size: 10px; font-weight: 500;
+  }
+  .who-badge.husband { background: var(--husband-light); color: var(--husband); }
+  .who-badge.wife    { background: var(--wife-light);    color: var(--wife); }
+
+  .expense-right { text-align: right; flex-shrink: 0; }
+  .expense-amount { font-family: 'DM Mono', monospace; font-size: 15px; font-weight: 500; }
+  .expense-amount.neg { color: var(--red); }
+  .receipt-flag { font-size: 10px; color: var(--accent); margin-top: 2px; }
+
+  .delete-btn {
+    background: none; border: none; cursor: pointer;
+    font-size: 16px; padding: 4px 6px; color: #ccc;
+    flex-shrink: 0; transition: color 0.15s;
+  }
+  .delete-btn:hover { color: var(--red); }
+
+  .fab {
+    position: fixed; bottom: 28px; right: 50%; transform: translateX(50%);
+    max-width: 440px; width: calc(100% - 32px);
+    background: var(--accent); color: #fff; border: none;
+    border-radius: 14px; height: 52px; font-size: 15px; font-weight: 700;
+    font-family: 'Noto Sans JP', sans-serif; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    box-shadow: 0 4px 20px rgba(61,107,94,0.35);
+    transition: transform 0.15s, box-shadow 0.15s; z-index: 50;
+  }
+  .fab:hover { transform: translateX(50%) translateY(-2px); box-shadow: 0 6px 24px rgba(61,107,94,0.45); }
+
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.5); z-index: 200;
+    align-items: flex-end; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); border-radius: 20px 20px 0 0;
+    padding: 24px 20px 36px; width: 100%; max-width: 480px;
+    animation: slideUp 0.25s ease;
+    max-height: 90vh; overflow-y: auto;
+  }
+  @keyframes slideUp {
+    from { transform: translateY(100%); opacity: 0; }
+    to   { transform: translateY(0);    opacity: 1; }
+  }
+  .modal-handle { width: 36px; height: 4px; background: var(--border); border-radius: 99px; margin: 0 auto 20px; }
+  .modal h3 { font-size: 16px; font-weight: 700; margin-bottom: 18px; }
+
+  .form-group { margin-bottom: 14px; }
+  .form-group label { display: block; font-size: 11px; font-weight: 700; color: var(--ink-light); letter-spacing: 0.07em; text-transform: uppercase; margin-bottom: 6px; }
+  .form-group input, .form-group select, .form-group textarea {
+    width: 100%; padding: 11px 14px; border: 1.5px solid var(--border);
+    border-radius: 10px; font-size: 14px;
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg); color: var(--ink); transition: border-color 0.15s;
+    appearance: none;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+    outline: none; border-color: var(--accent);
+  }
+  .form-group textarea { height: 70px; resize: none; }
+
+  .who-toggle { display: flex; gap: 8px; }
+  .who-btn {
+    flex: 1; padding: 10px; border-radius: 10px;
+    border: 1.5px solid var(--border); background: var(--bg);
+    cursor: pointer; font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px; font-weight: 500; transition: all 0.15s; color: var(--ink-light);
+  }
+  .who-btn.active-husband { background: var(--husband-light); border-color: var(--husband); color: var(--husband); }
+  .who-btn.active-wife    { background: var(--wife-light);    border-color: var(--wife);    color: var(--wife); }
+
+  .receipt-area {
+    border: 1.5px dashed var(--border); border-radius: 10px; padding: 16px;
+    text-align: center; cursor: pointer; color: var(--ink-light); font-size: 12px;
+    transition: border-color 0.15s, background 0.15s; position: relative; overflow: hidden;
+  }
+  .receipt-area:hover { border-color: var(--accent); background: var(--accent-light); }
+  .receipt-area input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .receipt-area .receipt-icon { font-size: 24px; margin-bottom: 4px; }
+  .receipt-preview-img { max-width: 100%; max-height: 80px; border-radius: 6px; object-fit: cover; margin-top: 8px; display: none; }
+
+  .modal-btns { display: flex; gap: 10px; margin-top: 18px; }
+  .btn-cancel {
+    flex: 1; padding: 13px; background: var(--surface2); border: none;
+    border-radius: 12px; cursor: pointer; font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px; font-weight: 500; color: var(--ink-light);
+  }
+  .btn-save {
+    flex: 2; padding: 13px; background: var(--accent); border: none;
+    border-radius: 12px; cursor: pointer; font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px; font-weight: 700; color: #fff; transition: opacity 0.15s;
+  }
+  .btn-save:hover { opacity: 0.88; }
+  .btn-save:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .receipt-modal-img { width: 100%; border-radius: 12px; object-fit: contain; max-height: 60vh; }
+  .receipt-modal-meta { margin-top: 14px; }
+  .receipt-modal-meta .rm-title { font-size: 15px; font-weight: 700; }
+  .receipt-modal-meta .rm-amount { font-family: 'DM Mono', monospace; font-size: 22px; color: var(--red); margin: 4px 0; }
+  .receipt-modal-meta .rm-detail { font-size: 12px; color: var(--ink-light); }
+
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--ink-light); }
+  .empty-state .empty-icon { font-size: 40px; margin-bottom: 10px; }
+  .empty-state p { font-size: 13px; }
+
+  .tab-bar {
+    display: flex; background: var(--surface); border-radius: 12px;
+    padding: 4px; margin-bottom: 16px; border: 1.5px solid var(--border);
+  }
+  .tab-btn {
+    flex: 1; padding: 8px; border: none; background: none; cursor: pointer;
+    font-family: 'Noto Sans JP', sans-serif; font-size: 13px; font-weight: 500;
+    color: var(--ink-light); border-radius: 9px; transition: all 0.15s;
+  }
+  .tab-btn.active { background: var(--ink); color: #fff; }
+
+  .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .summary-card { background: var(--surface); border-radius: 12px; padding: 14px; border: 1.5px solid var(--border); }
+  .summary-card .sc-label { font-size: 10px; color: var(--ink-light); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 4px; }
+  .summary-card .sc-val { font-family: 'DM Mono', monospace; font-size: 18px; font-weight: 500; }
+  .summary-card .sc-sub { font-size: 10px; color: var(--ink-light); margin-top: 3px; }
+
+  .cat-breakdown { background: var(--surface); border-radius: 12px; border: 1.5px solid var(--border); overflow: hidden; }
+  .cat-row { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--border); }
+  .cat-row:last-child { border-bottom: none; }
+  .cat-row-icon { font-size: 18px; width: 28px; text-align: center; }
+  .cat-row-name { flex: 1; font-size: 13px; }
+  .cat-row-bar-wrap { width: 80px; }
+  .cat-row-bar { height: 4px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .cat-row-bar-fill { height: 100%; background: var(--accent); border-radius: 99px; }
+  .cat-row-amount { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--ink-light); width: 60px; text-align: right; }
+
+  .saving-indicator {
+    position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+    background: var(--ink); color: #fff; padding: 8px 18px;
+    border-radius: 99px; font-size: 12px; z-index: 300;
+    opacity: 0; transition: opacity 0.3s; pointer-events: none;
+  }
+  .saving-indicator.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ふたり<span>の</span>家計簿</h1>
+  <div class="header-month">
+    <button onclick="changeMonth(-1)">‹</button>
+    <span id="monthLabel"></span>
+    <button onclick="changeMonth(1)">›</button>
+  </div>
+</header>
+
+<div class="saving-indicator" id="savingIndicator">保存中…</div>
+
+<div class="app">
+
+  <div class="budget-card">
+    <div class="label">今月の支出</div>
+    <div class="total-spent"><span>¥</span><span id="totalSpent">0</span></div>
+    <div class="budget-bar-wrap">
+      <div class="budget-bar-track">
+        <div class="budget-bar-fill" id="budgetBarFill" style="width:0%"></div>
+      </div>
+      <div class="budget-bar-meta">
+        <span>¥0</span>
+        <span id="budgetBarPct">0%</span>
+        <span>¥150,000</span>
+      </div>
+    </div>
+    <div class="contrib-row">
+      <div class="contrib-chip husband">
+        <div class="contrib-dot"></div>
+        <div class="contrib-info">
+          <div class="contrib-name">旦那さん</div>
+          <div class="contrib-amount">¥<span id="husbandUsed">0</span></div>
+          <div class="contrib-remain">残り ¥<span id="husbandRemain">100,000</span></div>
+        </div>
+      </div>
+      <div class="contrib-chip wife">
+        <div class="contrib-dot"></div>
+        <div class="contrib-info">
+          <div class="contrib-name">りかさん</div>
+          <div class="contrib-amount">¥<span id="wifeUsed">0</span></div>
+          <div class="contrib-remain">残り ¥<span id="wifeRemain">50,000</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('list', this)">明細</button>
+    <button class="tab-btn" onclick="switchTab('summary', this)">集計</button>
+  </div>
+
+  <!-- LIST TAB -->
+  <div id="tabList">
+    <div class="cat-scroll" id="catFilter">
+      <div class="cat-chip active" onclick="filterCat('all', this)">すべて</div>
+      <div class="cat-chip" onclick="filterCat('食費', this)">🍽 食費</div>
+      <div class="cat-chip" onclick="filterCat('日用品', this)">🧴 日用品</div>
+      <div class="cat-chip" onclick="filterCat('家賃', this)">🏠 家賃</div>
+      <div class="cat-chip" onclick="filterCat('光熱費', this)">💡 光熱費</div>
+      <div class="cat-chip" onclick="filterCat('交通費', this)">🚃 交通費</div>
+      <div class="cat-chip" onclick="filterCat('娯楽', this)">🎉 娯楽</div>
+      <div class="cat-chip" onclick="filterCat('医療', this)">💊 医療</div>
+      <div class="cat-chip" onclick="filterCat('その他', this)">📦 その他</div>
+    </div>
+    <div class="expense-list" id="expenseList"></div>
+  </div>
+
+  <!-- SUMMARY TAB -->
+  <div id="tabSummary" style="display:none">
+    <div class="summary-grid">
+      <div class="summary-card">
+        <div class="sc-label">旦那さん 支出</div>
+        <div class="sc-val" id="sumHusbandUsed">¥0</div>
+        <div class="sc-sub">予算 ¥100,000</div>
+      </div>
+      <div class="summary-card">
+        <div class="sc-label">りかさん 支出</div>
+        <div class="sc-val" id="sumWifeUsed">¥0</div>
+        <div class="sc-sub">予算 ¥50,000</div>
+      </div>
+      <div class="summary-card">
+        <div class="sc-label">合計支出</div>
+        <div class="sc-val" id="sumTotal">¥0</div>
+        <div class="sc-sub">予算 ¥150,000</div>
+      </div>
+      <div class="summary-card">
+        <div class="sc-label">残り予算</div>
+        <div class="sc-val" id="sumRemain">¥150,000</div>
+        <div class="sc-sub" id="sumRemainNote">予算内</div>
+      </div>
+    </div>
+    <div class="section-head"><h2>カテゴリ別</h2></div>
+    <div class="cat-breakdown" id="catBreakdown"></div>
+  </div>
+
+</div>
+
+<button class="fab" onclick="openAddModal()">＋ 支出を追加</button>
+
+<!-- ADD MODAL -->
+<div class="modal-overlay" id="addModal" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h3>支出を追加</h3>
+
+    <div class="form-group">
+      <label>支払った人</label>
+      <div class="who-toggle">
+        <button class="who-btn active-husband" id="whoHusband" onclick="setWho('husband')">旦那さん</button>
+        <button class="who-btn" id="whoWife" onclick="setWho('wife')">りかさん</button>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>金額</label>
+      <input type="number" id="inputAmount" placeholder="0" inputmode="numeric">
+    </div>
+
+    <div class="form-group">
+      <label>内容</label>
+      <input type="text" id="inputName" placeholder="スーパーで食料品">
+    </div>
+
+    <div class="form-group">
+      <label>カテゴリ</label>
+      <select id="inputCat">
+        <option value="食費">🍽 食費</option>
+        <option value="日用品">🧴 日用品</option>
+        <option value="家賃">🏠 家賃</option>
+        <option value="光熱費">💡 光熱費</option>
+        <option value="交通費">🚃 交通費</option>
+        <option value="娯楽">🎉 娯楽</option>
+        <option value="医療">💊 医療</option>
+        <option value="その他">📦 その他</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>日付</label>
+      <input type="date" id="inputDate">
+    </div>
+
+    <div class="form-group">
+      <label>メモ（任意）</label>
+      <textarea id="inputMemo" placeholder="自由記入..."></textarea>
+    </div>
+
+    <div class="form-group">
+      <label>レシート（任意）</label>
+      <div class="receipt-area">
+        <div class="receipt-icon">📸</div>
+        <div id="receiptAreaText">タップして写真を追加</div>
+        <img id="receiptPreview" class="receipt-preview-img">
+        <input type="file" id="receiptFile" accept="image/*" onchange="previewReceipt(event)">
+      </div>
+    </div>
+
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeAddModal()">キャンセル</button>
+      <button class="btn-save" id="btnSave" onclick="saveExpense()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- DETAIL / RECEIPT MODAL -->
+<div class="modal-overlay" id="receiptModal" onclick="closeReceiptModal()">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-handle"></div>
+    <img id="receiptModalImg" class="receipt-modal-img" src="" alt="レシート" style="display:none">
+    <div class="receipt-modal-meta">
+      <div class="rm-title" id="receiptModalTitle"></div>
+      <div class="rm-amount" id="receiptModalAmount"></div>
+      <div class="rm-detail" id="receiptModalDetail"></div>
+    </div>
+    <div class="modal-btns" style="margin-top:14px">
+      <button class="btn-cancel" style="color:var(--red);background:#FEF0EE" onclick="deleteFromModal()">削除</button>
+      <button class="btn-cancel" onclick="closeReceiptModal()">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const BUDGETS = { husband: 100000, wife: 50000 };
+const FIXED_EXPENSES = [
+  { who: 'husband', amount: 80000, name: '家賃（旦那さん分）', cat: '家賃', memo: '固定費・毎月自動' },
+  { who: 'wife',    amount: 20000, name: '家賃（りかさん分）', cat: '家賃', memo: '固定費・毎月自動' },
+];
+const CAT_ICONS = {
+  '食費':'🍽','日用品':'🧴','家賃':'🏠','光熱費':'💡',
+  '交通費':'🚃','娯楽':'🎉','医療':'💊','その他':'📦'
+};
+
+let currentWho = 'husband';
+let currentMonth = new Date();
+let currentFilter = 'all';
+let expenses = JSON.parse(localStorage.getItem('kakeibo_expenses') || '[]');
+let receiptDataURL = null;
+let detailTargetId = null;
+
+// ---- 家賃支払日：27日、土→+2、日→+1 ----
+function getRentDate(year, month) {
+  const d = new Date(year, month, 27);
+  const dow = d.getDay();
+  if (dow === 6) d.setDate(29);
+  if (dow === 0) d.setDate(28);
+  return d.toISOString().slice(0, 10);
+}
+
+// ---- 固定費自動登録 ----
+function ensureFixedExpenses(year, month) {
+  const key = `${year}-${String(month+1).padStart(2,'0')}`;
+  const done = JSON.parse(localStorage.getItem('kakeibo_fixed') || '[]');
+  if (done.includes(key)) return;
+  const date = getRentDate(year, month);
+  FIXED_EXPENSES.forEach(f => {
+    expenses.push({ id: `fixed-${key}-${f.who}`, ...f, date, receipt: null, fixed: true });
+  });
+  done.push(key);
+  localStorage.setItem('kakeibo_fixed', JSON.stringify(done));
+  save();
+}
+
+function save() {
+  try {
+    localStorage.setItem('kakeibo_expenses', JSON.stringify(expenses));
+  } catch(e) {
+    console.warn('保存失敗:', e);
+  }
+}
+
+function showSaving(msg = '保存しました ✓') {
+  const el = document.getElementById('savingIndicator');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+// ---- INIT ----
+document.getElementById('inputDate').value = new Date().toISOString().slice(0,10);
+updateMonthLabel();
+ensureFixedExpenses(currentMonth.getFullYear(), currentMonth.getMonth());
+render();
+
+function updateMonthLabel() {
+  const y = currentMonth.getFullYear();
+  const m = currentMonth.getMonth() + 1;
+  document.getElementById('monthLabel').textContent = `${y}年${m}月`;
+}
+
+function changeMonth(dir) {
+  currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + dir, 1);
+  updateMonthLabel();
+  ensureFixedExpenses(currentMonth.getFullYear(), currentMonth.getMonth());
+  render();
+}
+
+function getMonthExpenses() {
+  const y = currentMonth.getFullYear(), m = currentMonth.getMonth();
+  return expenses.filter(e => {
+    const d = new Date(e.date);
+    return d.getFullYear() === y && d.getMonth() === m;
+  });
+}
+
+// ---- RENDER ----
+function render() {
+  const list = getMonthExpenses();
+  const filtered = currentFilter === 'all' ? list : list.filter(e => e.cat === currentFilter);
+
+  const hUsed = list.filter(e=>e.who==='husband').reduce((a,e)=>a+e.amount,0);
+  const wUsed = list.filter(e=>e.who==='wife').reduce((a,e)=>a+e.amount,0);
+  const total = hUsed + wUsed;
+  const budget = BUDGETS.husband + BUDGETS.wife;
+  const pct = Math.min((total / budget) * 100, 100);
+
+  document.getElementById('totalSpent').textContent = total.toLocaleString();
+  document.getElementById('husbandUsed').textContent = hUsed.toLocaleString();
+  document.getElementById('wifeUsed').textContent = wUsed.toLocaleString();
+  document.getElementById('husbandRemain').textContent = Math.max(BUDGETS.husband - hUsed, 0).toLocaleString();
+  document.getElementById('wifeRemain').textContent = Math.max(BUDGETS.wife - wUsed, 0).toLocaleString();
+
+  const fill = document.getElementById('budgetBarFill');
+  fill.style.width = pct + '%';
+  fill.classList.toggle('over', total > budget);
+  document.getElementById('budgetBarPct').textContent = Math.round(pct) + '%';
+
+  document.getElementById('sumHusbandUsed').textContent = '¥' + hUsed.toLocaleString();
+  document.getElementById('sumWifeUsed').textContent = '¥' + wUsed.toLocaleString();
+  document.getElementById('sumTotal').textContent = '¥' + total.toLocaleString();
+  const remain = budget - total;
+  document.getElementById('sumRemain').textContent = '¥' + Math.abs(remain).toLocaleString();
+  document.getElementById('sumRemain').style.color = remain < 0 ? 'var(--red)' : '';
+  document.getElementById('sumRemainNote').textContent = remain < 0 ? '⚠️ 予算オーバー' : '予算内';
+
+  const catTotals = {};
+  list.forEach(e => { catTotals[e.cat] = (catTotals[e.cat]||0) + e.amount; });
+  const maxCat = Math.max(...Object.values(catTotals), 1);
+  const catBreakdown = document.getElementById('catBreakdown');
+  catBreakdown.innerHTML = Object.keys(catTotals).length === 0
+    ? '<div style="padding:20px;text-align:center;color:var(--ink-light);font-size:13px">データなし</div>'
+    : Object.entries(catTotals).sort((a,b)=>b[1]-a[1]).map(([cat,amt]) => `
+        <div class="cat-row">
+          <div class="cat-row-icon">${CAT_ICONS[cat]||'📦'}</div>
+          <div class="cat-row-name">${cat}</div>
+          <div class="cat-row-bar-wrap"><div class="cat-row-bar"><div class="cat-row-bar-fill" style="width:${(amt/maxCat*100).toFixed(1)}%"></div></div></div>
+          <div class="cat-row-amount">¥${amt.toLocaleString()}</div>
+        </div>`).join('');
+
+  const el = document.getElementById('expenseList');
+  if (filtered.length === 0) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">🧾</div><p>この月の支出はまだありません。<br>＋ボタンから追加しましょう。</p></div>`;
+    return;
+  }
+
+  const sorted = [...filtered].sort((a,b) => new Date(b.date) - new Date(a.date));
+  el.innerHTML = sorted.map(e => {
+    const d = new Date(e.date);
+    const dateStr = `${d.getMonth()+1}/${d.getDate()}`;
+    const whoLabel = e.who === 'husband' ? '旦那さん' : 'りかさん';
+    const fixedBadge = e.fixed ? '<span style="font-size:10px;background:#E8F4EA;color:#2E7D52;padding:1px 7px;border-radius:99px;font-weight:600;">🔒 固定費</span>' : '';
+    const deleteBtn = e.fixed ? '' : `<button class="delete-btn" onclick="event.stopPropagation();confirmDelete('${e.id}')">✕</button>`;
+    return `
+      <div class="expense-item by-${e.who} ${e.receipt ? 'clickable' : ''}" onclick="${e.receipt ? `openDetail('${e.id}')` : ''}">
+        <div class="expense-icon">${CAT_ICONS[e.cat]||'📦'}</div>
+        <div class="expense-info">
+          <div class="expense-name">${e.name}</div>
+          <div class="expense-meta">
+            <span class="who-badge ${e.who}">${whoLabel}</span>
+            ${fixedBadge}
+            <span>${dateStr}</span>
+            <span>${e.cat}</span>
+          </div>
+        </div>
+        <div class="expense-right">
+          <div class="expense-amount neg">−¥${e.amount.toLocaleString()}</div>
+          ${e.receipt ? '<div class="receipt-flag">📷 レシートあり</div>' : ''}
+        </div>
+        ${deleteBtn}
+      </div>`;
+  }).join('');
+}
+
+function filterCat(cat, el) {
+  currentFilter = cat;
+  document.querySelectorAll('.cat-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  render();
+}
+
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tabList').style.display = tab === 'list' ? '' : 'none';
+  document.getElementById('tabSummary').style.display = tab === 'summary' ? '' : 'none';
+}
+
+function setWho(who) {
+  currentWho = who;
+  document.getElementById('whoHusband').className = 'who-btn' + (who==='husband' ? ' active-husband' : '');
+  document.getElementById('whoWife').className    = 'who-btn' + (who==='wife'    ? ' active-wife'    : '');
+}
+
+function openAddModal() {
+  document.getElementById('addModal').classList.add('open');
+  document.getElementById('receiptPreview').style.display = 'none';
+  document.getElementById('receiptAreaText').textContent = 'タップして写真を追加';
+  document.getElementById('receiptFile').value = '';
+  document.getElementById('inputAmount').value = '';
+  document.getElementById('inputName').value = '';
+  document.getElementById('inputMemo').value = '';
+  document.getElementById('inputDate').value = new Date().toISOString().slice(0,10);
+  document.getElementById('btnSave').disabled = false;
+  receiptDataURL = null;
+  setWho('husband');
+}
+function closeAddModal() { document.getElementById('addModal').classList.remove('open'); }
+function handleOverlayClick(e) { if (e.target === e.currentTarget) closeAddModal(); }
+
+function previewReceipt(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  document.getElementById('receiptAreaText').textContent = '読み込み中…';
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const MAX = 800;
+      let w = img.width, h = img.height;
+      if (w > MAX || h > MAX) {
+        if (w > h) { h = Math.round(h * MAX / w); w = MAX; }
+        else       { w = Math.round(w * MAX / h); h = MAX; }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      receiptDataURL = canvas.toDataURL('image/jpeg', 0.7);
+      const preview = document.getElementById('receiptPreview');
+      preview.src = receiptDataURL;
+      preview.style.display = 'block';
+      document.getElementById('receiptAreaText').textContent = '✓ 追加済み';
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function saveExpense() {
+  const amount = parseInt(document.getElementById('inputAmount').value);
+  const name = document.getElementById('inputName').value.trim();
+  const cat = document.getElementById('inputCat').value;
+  const date = document.getElementById('inputDate').value;
+  const memo = document.getElementById('inputMemo').value.trim();
+
+  if (!amount || amount <= 0) { alert('金額を入力してください'); return; }
+  if (!name) { alert('内容を入力してください'); return; }
+
+  const btn = document.getElementById('btnSave');
+  btn.disabled = true;
+  btn.textContent = '保存中…';
+
+  const expense = {
+    id: Date.now().toString(),
+    who: currentWho,
+    amount, name, cat, date, memo,
+    receipt: receiptDataURL || null
+  };
+
+  expenses.push(expense);
+
+  try {
+    localStorage.setItem('kakeibo_expenses', JSON.stringify(expenses));
+    closeAddModal();
+    showSaving('保存しました ✓');
+    render();
+  } catch(err) {
+    // 画像が重ければ画像なしで再挑戦
+    expense.receipt = null;
+    receiptDataURL = null;
+    try {
+      localStorage.setItem('kakeibo_expenses', JSON.stringify(expenses));
+      closeAddModal();
+      showSaving('保存しました（画像は省略）');
+      render();
+    } catch(err2) {
+      expenses.pop();
+      btn.disabled = false;
+      btn.textContent = '保存';
+      alert('保存に失敗しました。容量が不足しています。');
+    }
+  }
+}
+
+function openDetail(id) {
+  const e = expenses.find(x => x.id === id);
+  if (!e) return;
+  detailTargetId = id;
+  const img = document.getElementById('receiptModalImg');
+  if (e.receipt) { img.src = e.receipt; img.style.display = 'block'; }
+  else { img.style.display = 'none'; }
+  document.getElementById('receiptModalTitle').textContent = e.name;
+  document.getElementById('receiptModalAmount').textContent = '−¥' + e.amount.toLocaleString();
+  document.getElementById('receiptModalDetail').textContent =
+    `${e.date} ｜ ${e.cat} ｜ ${e.who === 'husband' ? '旦那さん' : 'りかさん'}` +
+    (e.memo ? `\n${e.memo}` : '');
+  document.getElementById('receiptModal').classList.add('open');
+}
+function closeReceiptModal() {
+  document.getElementById('receiptModal').classList.remove('open');
+  detailTargetId = null;
+}
+function deleteFromModal() {
+  if (!detailTargetId) return;
+  if (!confirm('この支出を削除しますか？')) return;
+  expenses = expenses.filter(e => e.id !== detailTargetId);
+  save();
+  closeReceiptModal();
+  showSaving('削除しました');
+  render();
+}
+function confirmDelete(id) {
+  if (!confirm('この支出を削除しますか？')) return;
+  expenses = expenses.filter(e => e.id !== id);
+  save();
+  showSaving('削除しました');
+  render();
+}
+</script>
+</body>
+</html>
